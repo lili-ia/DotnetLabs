@@ -1,0 +1,107 @@
+        @page "/properties/{Id:int}"
+@rendermode InteractiveServer
+@inject IPropertyService PropertyService
+@inject IBookingService BookingService
+@inject IReviewService ReviewService
+@inject NavigationManager Nav
+
+<PageTitle>@(property?.Title ?? "Помешкання")</PageTitle>
+
+@if (property is null)
+{
+    <p>Завантаження...</p>
+}
+else
+{
+    <h1>@property.Title</h1>
+    <p><strong>Місто:</strong> @property.City</p>
+    <p><strong>Адреса:</strong> @property.Address</p>
+    <p><strong>Тип:</strong> @property.PropertyType?.Name</p>
+    <p><strong>Макс. гостей:</strong> @property.MaxGuests</p>
+    <p><strong>Ціна за ніч:</strong> @($"{property.PricePerNight:N0} ₴")</p>
+    @if (property.AverageRating > 0)
+    {
+        <p><strong>Рейтинг:</strong> &#9733; @property.AverageRating.ToString("F1")</p>
+    }
+    <p>@property.Description</p>
+
+    <hr />
+    <h2>Забронювати</h2>
+    <div class="booking-form">
+        <label>Заїзд: <input type="date" @bind="booking.CheckIn" /></label>
+        <label>Виїзд: <input type="date" @bind="booking.CheckOut" /></label>
+        <label>Гостей: <input type="number" @bind="booking.Guests" min="1" max="@property.MaxGuests" /></label>
+        <p>Вартість: <strong>@($"{BookingService.CalculateCost(property.PricePerNight, booking.CheckIn, booking.CheckOut):N0} ₴")</strong></p>
+        @if (!string.IsNullOrEmpty(bookingError))
+        {
+            <p class="error">@bookingError</p>
+        }
+        <button @onclick="Book">Забронювати</button>
+    </div>
+
+    <hr />
+    <h2>Відгуки (@property.Reviews.Count)</h2>
+    @foreach (var r in property.Reviews)
+    {
+        <div class="review">
+            <strong>@r.Guest?.FirstName @r.Guest?.LastName</strong>
+            <span>&#9733; @r.Rating</span>
+            <p>@r.Comment</p>
+        </div>
+    }
+
+    <h3>Залишити відгук</h3>
+    <div class="review-form">
+        <label>Оцінка:
+            <select @bind="newReview.Rating">
+                @for (int i = 1; i <= 5; i++)
+                {
+                    <option value="@i">@i &#9733;</option>
+                }
+            </select>
+        </label>
+        <textarea @bind="newReview.Comment" placeholder="Ваш коментар..."></textarea>
+        <button @onclick="AddReview">Додати відгук</button>
+    </div>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private DotnetLabs.Models.Property? property;
+    private DotnetLabs.Models.Booking booking = new() { CheckIn = DateTime.Today.AddDays(1), CheckOut = DateTime.Today.AddDays(3), Guests = 1 };
+    private DotnetLabs.Models.Review newReview = new() { Rating = 5, GuestId = 1 };
+    private string bookingError = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        property = await PropertyService.GetByIdAsync(Id);
+        if (property is not null)
+        {
+            booking.PropertyId = property.Id;
+            newReview.PropertyId = property.Id;
+        }
+    }
+
+    private async Task Book()
+    {
+        bookingError = string.Empty;
+        try
+        {
+            booking.GuestId = 1; // TODO: replace with authenticated user id
+            await BookingService.CreateAsync(booking);
+            Nav.NavigateTo("/bookings");
+        }
+        catch (Exception ex)
+        {
+            bookingError = ex.Message;
+        }
+    }
+
+    private async Task AddReview()
+    {
+        await ReviewService.CreateAsync(newReview);
+        property = await PropertyService.GetByIdAsync(Id);
+        newReview = new() { Rating = 5, GuestId = 1, PropertyId = Id };
+    }
+}

@@ -1,0 +1,68 @@
+@page "/"
+@rendermode InteractiveServer
+@inject IPropertyService PropertyService
+
+<PageTitle>AirbnbLite — Пошук житла</PageTitle>
+
+<div class="search-hero">
+    <h1>Знайди своє ідеальне помешкання</h1>
+    <div class="search-form">
+        <input @bind="city" placeholder="Місто" />
+        <input type="date" @bind="checkIn" />
+        <input type="date" @bind="checkOut" />
+        <input type="number" @bind="guests" min="1" max="20" placeholder="Гостей" />
+        <button @onclick="Search">Пошук</button>
+    </div>
+</div>
+
+@if (isLoading)
+{
+    <p>Завантаження...</p>
+}
+else if (properties is not null)
+{
+    <div class="properties-grid">
+        @foreach (var p in properties)
+        {
+            <div class="property-card">
+                <h3><a href="/properties/@p.Id">@p.Title</a></h3>
+                <p class="city">@p.City</p>
+                <p class="type">@p.PropertyType?.Name</p>
+                <p class="price">@($"{p.PricePerNight:N0} ₴") / ніч</p>
+                @if (p.AverageRating > 0)
+                {
+                    <p class="rating">&#9733; @p.AverageRating.ToString("F1")</p>
+                }
+                <p class="guests">До @p.MaxGuests гостей</p>
+            </div>
+        }
+    </div>
+
+    @if (!properties.Any())
+    {
+        <p>За вашим запитом нічого не знайдено.</p>
+    }
+}
+
+@code {
+    private string city = string.Empty;
+    private DateTime checkIn = DateTime.Today.AddDays(1);
+    private DateTime checkOut = DateTime.Today.AddDays(3);
+    private int guests = 1;
+    private List<DotnetLabs.Models.Property>? properties;
+    private bool isLoading;
+
+    protected override async Task OnInitializedAsync()
+    {
+        isLoading = true;
+        properties = await PropertyService.GetAllAsync();
+        isLoading = false;
+    }
+
+    private async Task Search()
+    {
+        isLoading = true;
+        properties = await PropertyService.GetAvailableAsync(city, checkIn, checkOut, guests);
+        isLoading = false;
+    }
+}

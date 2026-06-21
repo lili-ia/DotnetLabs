@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+    </PropertyGroup>
+
+    <!-- Exclude copied framework files from static web assets to avoid duplicates with NuGet source -->
+    <ItemGroup>
+        <Content Remove="wwwroot/_framework/**" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="9.0.6" />
+        <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="9.0.6">
+            <PrivateAssets>all</PrivateAssets>
+            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+        </PackageReference>
+        <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="9.0.6">
+            <PrivateAssets>all</PrivateAssets>
+            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+        </PackageReference>
+        <PackageReference Include="Serilog.AspNetCore" Version="9.0.0" />
+        <PackageReference Include="Serilog.Sinks.Console" Version="6.0.0" />
+        <PackageReference Include="Serilog.Sinks.File" Version="6.0.0" />
+    </ItemGroup>
+
+    <!-- Workaround: StaticAssetDevelopmentRuntimeHandler (Debug builds) looks for blazor.web.js
+         in wwwroot/_framework/ instead of the NuGet cache. Copy it once after build. -->
+    <Target Name="CopyBlazorFrameworkJs" AfterTargets="Build"
+            Condition="!Exists('$(ProjectDir)wwwroot/_framework/blazor.web.js')">
+        <MakeDir Directories="$(ProjectDir)wwwroot/_framework" />
+        <Exec Command="find '$(NuGetPackageRoot)microsoft.aspnetcore.app.internal.assets' -name 'blazor.web.js' | head -1 | xargs -I {} cp {} '$(ProjectDir)wwwroot/_framework/blazor.web.js'" />
+    </Target>
+
+</Project>

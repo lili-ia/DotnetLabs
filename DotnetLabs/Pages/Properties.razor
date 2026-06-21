@@ -1,0 +1,150 @@
+@page "/properties"
+@rendermode InteractiveServer
+@inject IPropertyService PropertyService
+@inject NavigationManager Nav
+
+<PageTitle>Управління помешканнями</PageTitle>
+
+<h1>Помешкання</h1>
+<button style="margin-bottom: 1.5rem;" @onclick="() => showForm = true">+ Додати</button>
+
+@if (showForm)
+{
+    <div class="form-panel">
+        <h2>@(editProperty.Id == 0 ? "Нове помешкання" : "Редагувати")</h2>
+        <label>Назва: <input @bind="editProperty.Title" /></label>
+        <label>Місто: <input @bind="editProperty.City" /></label>
+        <label>Адреса: <input @bind="editProperty.Address" /></label>
+        <label>Макс. гостей: <input type="number" @bind="editProperty.MaxGuests" /></label>
+        <label>Ціна/ніч: <input type="number" @bind="editProperty.PricePerNight" /></label>
+        <label>Опис: <textarea @bind="editProperty.Description"></textarea></label>
+        <label>Тип:
+            <select @bind="editProperty.PropertyTypeId">
+                <option value="1">Квартира</option>
+                <option value="2">Будинок</option>
+                <option value="3">Кімната</option>
+                <option value="4">Вілла</option>
+                <option value="5">Котедж</option>
+            </select>
+        </label>
+        <label>Хост:
+            <select @bind="editProperty.HostId">
+                <option value="1">Олексій Коваленко</option>
+                <option value="2">Марія Шевченко</option>
+            </select>
+        </label>
+        @if (!string.IsNullOrEmpty(formError))
+        {
+            <p class="error">@formError</p>
+        }
+        <button @onclick="Save">Зберегти</button>
+        <button class="btn-secondary" @onclick="Cancel">Скасувати</button>
+    </div>
+}
+
+@if (properties is null)
+{
+    <p>Завантаження...</p>
+}
+else
+{
+    <table class="data-table">
+        <thead>
+            <tr><th>Назва</th><th>Місто</th><th>Ціна</th><th>Рейтинг</th><th>Дії</th></tr>
+        </thead>
+        <tbody>
+            @foreach (var p in properties)
+            {
+                <tr>
+                    <td><a href="/properties/@p.Id">@p.Title</a></td>
+                    <td>@p.City</td>
+                    <td>@($"{p.PricePerNight:N0} ₴")</td>
+                    <td>@(p.AverageRating > 0 ? $"★ {p.AverageRating:F1}" : "—")</td>
+                    <td>
+                        <button @onclick="() => Edit(p)">Ред.</button>
+                        <button @onclick="() => Delete(p.Id)">Вид.</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<DotnetLabs.Models.Property>? properties;
+    private DotnetLabs.Models.Property editProperty = NewProperty();
+    private bool showForm;
+    private string formError = string.Empty;
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load()
+    {
+        properties = await PropertyService.GetAllAsync();
+    }
+
+    private static DotnetLabs.Models.Property NewProperty() => new()
+    {
+        PropertyTypeId = 1,
+        MaxGuests = 2,
+        PricePerNight = 500,
+        HostId = 1 // TODO: replace with authenticated host id
+    };
+
+    private void Edit(DotnetLabs.Models.Property p)
+    {
+        editProperty = new DotnetLabs.Models.Property
+        {
+            Id = p.Id, Title = p.Title, City = p.City, Address = p.Address,
+            MaxGuests = p.MaxGuests, PricePerNight = p.PricePerNight,
+            Description = p.Description, PropertyTypeId = p.PropertyTypeId,
+            HostId = p.HostId
+        };
+        showForm = true;
+    }
+
+    private async Task Save()
+    {
+        formError = string.Empty;
+        if (string.IsNullOrWhiteSpace(editProperty.Title) ||
+            string.IsNullOrWhiteSpace(editProperty.City) ||
+            string.IsNullOrWhiteSpace(editProperty.Address))
+        {
+            formError = "Назва, місто та адреса обов'язкові.";
+            return;
+        }
+        if (editProperty.PricePerNight <= 0)
+        {
+            formError = "Ціна має бути більше нуля.";
+            return;
+        }
+        try
+        {
+            if (editProperty.Id == 0)
+                await PropertyService.CreateAsync(editProperty);
+            else
+                await PropertyService.UpdateAsync(editProperty);
+
+            showForm = false;
+            editProperty = NewProperty();
+            await Load();
+        }
+        catch (Exception ex)
+        {
+            formError = $"Помилка збереження: {ex.Message}";
+        }
+    }
+
+    private void Cancel()
+    {
+        showForm = false;
+        editProperty = NewProperty();
+        formError = string.Empty;
+    }
+
+    private async Task Delete(int id)
+    {
+        await PropertyService.DeleteAsync(id);
+        await Load();
+    }
+}

@@ -1,0 +1,12 @@
+<Router AppAssembly="typeof(App).Assembly">
+    <Found Context="routeData">
+        <RouteView RouteData="routeData" DefaultLayout="typeof(Shared.MainLayout)" />
+        <FocusOnNavigate RouteData="routeData" Selector="h1" />
+    </Found>
+    <NotFound>
+        <PageTitle>Сторінку не знайдено</PageTitle>
+        <LayoutView Layout="typeof(Shared.MainLayout)">
+            <p>Сторінку не знайдено.</p>
+        </LayoutView>
+    </NotFound>
+</Router>

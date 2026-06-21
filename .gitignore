@@ -1,0 +1,19 @@
+# Build
+bin/
+obj/
+
+# User-specific
+*.user
+*.suo
+.vs/
+
+# Logs
+logs/
+*.log
+
+# Secrets
+appsettings.Development.json
+
+# OS
+.DS_Store
+Thumbs.db

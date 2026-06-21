@@ -1,0 +1,78 @@
+@page "/bookings"
+@rendermode InteractiveServer
+@inject IBookingService BookingService
+
+<PageTitle>Мої бронювання</PageTitle>
+
+<h1>Мої бронювання</h1>
+
+@if (bookings is null)
+{
+    <p>Завантаження...</p>
+}
+else if (!bookings.Any())
+{
+    <p>У вас ще немає бронювань.</p>
+}
+else
+{
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Помешкання</th>
+                <th>Місто</th>
+                <th>Заїзд</th>
+                <th>Виїзд</th>
+                <th>Гостей</th>
+                <th>Вартість</th>
+                <th>Статус</th>
+                <th>Дії</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var b in bookings)
+            {
+                <tr>
+                    <td>@b.Property?.Title</td>
+                    <td>@b.Property?.City</td>
+                    <td>@b.CheckIn.ToString("dd.MM.yyyy")</td>
+                    <td>@b.CheckOut.ToString("dd.MM.yyyy")</td>
+                    <td>@b.Guests</td>
+                    <td>@($"{b.TotalCost:N0} ₴")</td>
+                    <td>@StatusLabel(b.Status)</td>
+                    <td>
+                        @if (b.Status == DotnetLabs.Models.BookingStatus.Confirmed)
+                        {
+                            <button @onclick="() => Cancel(b.Id)">Скасувати</button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<DotnetLabs.Models.Booking>? bookings;
+    private const int CurrentUserId = 1; // TODO: replace with authenticated user id
+
+    protected override async Task OnInitializedAsync()
+    {
+        bookings = await BookingService.GetByGuestAsync(CurrentUserId);
+    }
+
+    private async Task Cancel(int id)
+    {
+        await BookingService.CancelAsync(id);
+        bookings = await BookingService.GetByGuestAsync(CurrentUserId);
+    }
+
+    private static string StatusLabel(DotnetLabs.Models.BookingStatus status) => status switch
+    {
+        DotnetLabs.Models.BookingStatus.Pending => "Очікує",
+        DotnetLabs.Models.BookingStatus.Confirmed => "Підтверджено",
+        DotnetLabs.Models.BookingStatus.Cancelled => "Скасовано",
+        DotnetLabs.Models.BookingStatus.Completed => "Завершено",
+        _ => status.ToString()
+    };
+}
